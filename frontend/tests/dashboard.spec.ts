@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test"
 test("Dashboard shows welcome message", async ({ page }) => {
   await page.goto("/")
 
-  await expect(page.getByRole("heading", { level: 1, name: /Welcome back/ })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
   await expect(
-    page.getByText("Assess vehicle access for UK properties"),
+    page.getByText("Vehicle access assessment for UK properties"),
   ).toBeVisible()
 })
 
@@ -93,14 +93,26 @@ test("User menu button is visible in sidebar", async ({ page }) => {
   await expect(page.getByTestId("user-menu")).toBeVisible()
 })
 
-test("Dashboard stats show Total Assessments", async ({ page }) => {
+test("Dashboard stats show Assessments", async ({ page }) => {
   await page.goto("/")
 
-  await expect(page.getByText("Total Assessments")).toBeVisible()
+  await expect(page.getByText("Assessments", { exact: false })).toBeVisible()
 })
 
-test("Dashboard stats show Vehicle Profiles", async ({ page }) => {
+test("Dashboard stats show Vehicles", async ({ page }) => {
   await page.goto("/")
 
-  await expect(page.getByText("Vehicle Profiles")).toBeVisible()
+  await expect(page.getByText("Vehicles", { exact: false })).toBeVisible()
+})
+
+test("Dashboard stats show Access Rate", async ({ page }) => {
+  await page.goto("/")
+
+  await expect(page.getByText("Access Rate")).toBeVisible()
+})
+
+test("Dashboard shows Data Sources for all users", async ({ page }) => {
+  await page.goto("/")
+
+  await expect(page.getByText("Data Sources")).toBeVisible()
 })

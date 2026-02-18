@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Route Assessment Report</title>
+<style>
+  @page { size: A4; margin: 20mm; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #1a1a1a; font-size: 11pt; line-height: 1.5;
+  }
+  .header { border-bottom: 3px solid #2563eb; padding-bottom: 12px; margin-bottom: 20px; }
+  .header h1 { margin: 0; font-size: 22pt; color: #2563eb; }
+  .header .subtitle { color: #6b7280; font-size: 10pt; margin-top: 4px; }
+  .rating-badge {
+    display: inline-block; padding: 6px 16px; border-radius: 6px;
+    font-weight: 700; font-size: 13pt; color: #fff;
+  }
+  .rating-GREEN { background: #16a34a; }
+  .rating-AMBER { background: #d97706; }
+  .rating-RED { background: #dc2626; }
+  .rating-UNKNOWN { background: #6b7280; }
+  .section { margin-top: 24px; }
+  .section h2 { font-size: 14pt; color: #374151; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
+  .section h3 { font-size: 12pt; color: #4b5563; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10pt; }
+  th { background: #f3f4f6; text-align: left; padding: 8px; border: 1px solid #e5e7eb; }
+  td { padding: 8px; border: 1px solid #e5e7eb; vertical-align: top; }
+  .severity-RED { color: #dc2626; font-weight: 700; }
+  .severity-AMBER { color: #d97706; font-weight: 700; }
+  .severity-GREEN { color: #16a34a; font-weight: 700; }
+  .summary-grid { display: flex; gap: 16px; flex-wrap: wrap; }
+  .summary-card {
+    flex: 1; min-width: 140px; padding: 12px; border: 1px solid #e5e7eb;
+    border-radius: 8px; background: #fafafa; text-align: center;
+  }
+  .summary-card .value { font-size: 18pt; font-weight: 700; color: #1f2937; }
+  .summary-card .label { font-size: 9pt; color: #6b7280; text-transform: uppercase; }
+  .waypoint-list { list-style: none; padding: 0; }
+  .waypoint-list li { padding: 6px 0; border-bottom: 1px solid #f3f4f6; }
+  .waypoint-list li:last-child { border-bottom: none; }
+  .waypoint-marker { display: inline-block; width: 20px; height: 20px; border-radius: 50%;
+    text-align: center; color: #fff; font-size: 9pt; line-height: 20px; margin-right: 8px; }
+  .marker-office { background: #2563eb; }
+  .marker-pickup { background: #7c3aed; }
+  .marker-dest { background: #dc2626; }
+  .footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #e5e7eb;
+    font-size: 8pt; color: #9ca3af; text-align: center; }
+  .image-grid { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .image-grid img { width: 180px; height: 120px; object-fit: cover; border-radius: 4px; border: 1px solid #e5e7eb; }
+  .page-break { page-break-before: always; }
+  .crew-rec { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 12px; margin-top: 12px; }
+  .crew-rec h4 { margin: 0 0 6px; color: #1d4ed8; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Route Assessment Report</h1>
+  <div class="subtitle">Generated {{ generated_at }} | Vehicle: {{ vehicle.name }}</div>
+</div>
+
+<!-- Overall Rating -->
+<div style="text-align: center; margin: 20px 0;">
+  <span class="rating-badge rating-{{ overall_rating }}">{{ overall_rating }}</span>
+  <div style="margin-top: 8px; font-size: 11pt;">{{ score.recommendation | default('Assessment complete') }}</div>
+</div>
+
+<!-- Summary Cards -->
+<div class="summary-grid">
+  <div class="summary-card">
+    <div class="value">{{ total_distance }}</div>
+    <div class="label">Total Distance</div>
+  </div>
+  <div class="summary-card">
+    <div class="value">{{ total_duration }}</div>
+    <div class="label">Est. Duration</div>
+  </div>
+  <div class="summary-card">
+    <div class="value">{{ constraints | length }}</div>
+    <div class="label">Constraints</div>
+  </div>
+  <div class="summary-card">
+    <div class="value">{{ legs | length }}</div>
+    <div class="label">Route Legs</div>
+  </div>
+</div>
+
+<!-- Vehicle Details -->
+<div class="section">
+  <h2>Vehicle Profile</h2>
+  <table>
+    <tr><th>Name</th><td>{{ vehicle.name }}</td><th>Class</th><td>{{ vehicle.vehicle_class }}</td></tr>
+    <tr><th>Dimensions</th><td>{{ vehicle.length_m }}m L &times; {{ vehicle.width_m }}m W &times; {{ vehicle.height_m }}m H</td>
+        <th>Weight</th><td>{{ vehicle.weight_kg | default(0) }} kg</td></tr>
+    <tr><th>Turning Radius</th><td>{{ vehicle.turning_radius_m }}m</td>
+        <th>Licence</th><td>{{ vehicle.licence_category | default('N/A') }}</td></tr>
+  </table>
+</div>
+
+<!-- Route Waypoints -->
+<div class="section">
+  <h2>Route Waypoints</h2>
+  <ul class="waypoint-list">
+  {% for wp in waypoints %}
+    <li>
+      {% if loop.index0 == 0 %}
+        <span class="waypoint-marker marker-office">O</span>
+      {% elif loop.index0 == waypoints|length - 1 %}
+        <span class="waypoint-marker marker-dest">D</span>
+      {% else %}
+        <span class="waypoint-marker marker-pickup">P</span>
+      {% endif %}
+      <strong>{{ wp.label | default('Waypoint') }}</strong>
+      {% if wp.postcode %} &mdash; {{ wp.postcode }}{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</div>
+
+<!-- Leg Details -->
+<div class="section">
+  <h2>Leg-by-Leg Analysis</h2>
+  {% for leg in legs %}
+  <h3>Leg {{ loop.index }}: {{ leg.origin_label | default('Start') }} &rarr; {{ leg.dest_label | default('End') }}</h3>
+  <p>
+    Distance: <strong>{{ leg.distance_display }}</strong> |
+    Duration: <strong>{{ leg.duration_display }}</strong> |
+    Rating: <span class="severity-{{ leg.overall_rating | default('GREEN') }}">{{ leg.overall_rating | default('GREEN') }}</span>
+  </p>
+  {% if leg.constraints %}
+  <table>
+    <thead><tr><th>Type</th><th>Severity</th><th>Detail</th><th>Measured</th><th>Threshold</th></tr></thead>
+    <tbody>
+    {% for c in leg.constraints %}
+    <tr>
+      <td>{{ c.constraint_type | default('') | capitalize }}</td>
+      <td class="severity-{{ c.severity }}">{{ c.severity }}</td>
+      <td>{{ c.detail | default(c.description | default('')) }}</td>
+      <td>{{ c.measured_value | default('—') }}</td>
+      <td>{{ c.threshold_value | default('—') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p style="color: #16a34a;"><em>No constraints found on this leg.</em></p>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<!-- Constraints Summary -->
+{% if constraints %}
+<div class="section page-break">
+  <h2>All Constraints Summary</h2>
+  <table>
+    <thead><tr><th>#</th><th>Type</th><th>Severity</th><th>Leg</th><th>Detail</th></tr></thead>
+    <tbody>
+    {% for c in constraints %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ c.constraint_type | default('') | capitalize }}</td>
+      <td class="severity-{{ c.severity }}">{{ c.severity }}</td>
+      <td>{{ c.leg_index | default('—') }}</td>
+      <td>{{ c.detail | default(c.description | default('')) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Property Access -->
+{% if property_access %}
+<div class="section">
+  <h2>Property Access Assessment</h2>
+  <table>
+    <tr><th>Floor Level</th><td>{{ property_access.floor_level.detail | default('Not assessed') }}</td>
+        <td class="severity-{{ property_access.floor_level.rating | default('AMBER') }}">{{ property_access.floor_level.rating | default('N/A') }}</td></tr>
+    <tr><th>Carry Distance</th><td>{{ property_access.carry_distance.detail | default('Not assessed') }}</td>
+        <td class="severity-{{ property_access.carry_distance.rating | default('AMBER') }}">{{ property_access.carry_distance.rating | default('N/A') }}</td></tr>
+    <tr><th>Driveway</th><td>{{ property_access.driveway.detail | default('Not assessed') }}</td>
+        <td class="severity-{{ property_access.driveway.rating | default('AMBER') }}">{{ property_access.driveway.rating | default('N/A') }}</td></tr>
+    <tr><th>Gates/Barriers</th><td>{{ property_access.gates_barriers.detail | default('Not assessed') }}</td>
+        <td class="severity-{{ property_access.gates_barriers.rating | default('AMBER') }}">{{ property_access.gates_barriers.rating | default('N/A') }}</td></tr>
+    <tr><th>Parking</th><td>{{ property_access.parking_access.detail | default('Not assessed') }}</td>
+        <td class="severity-{{ property_access.parking_access.rating | default('AMBER') }}">{{ property_access.parking_access.rating | default('N/A') }}</td></tr>
+  </table>
+  <p>Overall Difficulty: <strong>{{ property_access.overall_difficulty | default('UNKNOWN') }}</strong></p>
+</div>
+{% endif %}
+
+<!-- Crew Recommendations -->
+<div class="section">
+  <h2>Crew Recommendations</h2>
+  <div class="crew-rec">
+    <h4>{{ vehicle.name }}</h4>
+    {% if overall_rating == 'GREEN' %}
+    <p>Standard crew of 2 recommended. No special equipment needed.</p>
+    {% elif overall_rating == 'AMBER' %}
+    <p>Crew of 2-3 recommended. Consider stair-climbing equipment if upper floors.
+       Driver should note constraint locations and proceed with caution.</p>
+    {% else %}
+    <p><strong>Route blocked for this vehicle.</strong> Consider alternative vehicle or
+       manual survey before job confirmation. Contact operations for guidance.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Street-Level Imagery -->
+{% if street_images %}
+<div class="section page-break">
+  <h2>Street-Level Imagery</h2>
+  {% for label, images in street_images.items() %}
+  {% if images %}
+  <h3>{{ label }}</h3>
+  <div class="image-grid">
+    {% for img in images %}
+    <img src="{{ img.original_url }}" alt="Street view near {{ label }}">
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="footer">
+  <p>Moversaurus Route Assessment &mdash; Generated automatically. Manual verification recommended for RED/AMBER constraints.</p>
+  <p>Report ID: {{ route.id | default('N/A') }}</p>
+</div>
+
+</body>
+</html>

@@ -2,14 +2,13 @@ import { useState, FormEvent } from "react"
 import { Search, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { isValidPostcode } from "@/lib/validation"
 
 interface Props {
   onSubmit: (postcode: string) => void
   isLoading: boolean
   error?: string | null
 }
-
-const POSTCODE_RE = /^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/
 
 function formatPostcode(value: string): string {
   const clean = value.replace(/\s+/g, "").toUpperCase()
@@ -28,7 +27,7 @@ export default function PostcodeSearch({ onSubmit, isLoading, error }: Props) {
     setValidationError("")
     const trimmed = postcode.trim()
     if (!trimmed) { setValidationError("Enter a postcode"); return }
-    if (!POSTCODE_RE.test(trimmed)) { setValidationError("Invalid UK postcode format"); return }
+    if (!isValidPostcode(trimmed)) { setValidationError("Invalid UK postcode format"); return }
     onSubmit(trimmed)
   }
 

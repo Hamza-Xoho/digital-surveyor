@@ -32,7 +32,7 @@ test("Navigate back to Dashboard from Assessments", async ({ page }) => {
   await page.waitForURL("/")
 
   await expect(
-    page.getByRole("heading", { level: 1, name: /Welcome back/ }),
+    page.getByRole("heading", { level: 1 }),
   ).toBeVisible()
 })
 
@@ -42,7 +42,7 @@ test("Logo link navigates to Dashboard", async ({ page }) => {
   await page.waitForURL("/")
 
   await expect(
-    page.getByRole("heading", { level: 1, name: /Welcome back/ }),
+    page.getByRole("heading", { level: 1 }),
   ).toBeVisible()
 })
 

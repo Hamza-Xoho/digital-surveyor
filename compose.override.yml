@@ -60,11 +60,29 @@ services:
   prestart:
     pull_policy: build
 
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    restart: "no"
+    ports:
+      - "8002:8002"
+    volumes:
+      - valhalla-tiles:/custom_files
+    environment:
+      - tile_urls=https://download.geofabrik.de/europe/great-britain-latest.osm.pbf
+      - serve_tiles=True
+      - build_elevation=False
+      - build_admins=True
+      - build_time_zones=True
+      - force_rebuild=False
+      - use_tiles_ignore_pbf=True
+
   backend:
     restart: "no"
     pull_policy: build
     ports:
       - "8000:8000"
+    depends_on:
+      - valhalla
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -92,6 +110,7 @@ services:
       SMTP_PORT: "1025"
       SMTP_TLS: "false"
       EMAILS_FROM_EMAIL: "noreply@example.com"
+      VALHALLA_URL: "http://valhalla:8002"
 
   mailcatcher:
     image: sj26/mailcatcher
@@ -135,6 +154,9 @@ services:
       - ./frontend/test-results:/app/frontend/test-results
     ports:
       - 9323:9323
+
+volumes:
+  valhalla-tiles:
 
 networks:
   traefik-public:

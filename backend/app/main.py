@@ -24,6 +24,17 @@ if settings.SENTRY_DSN and settings.ENVIRONMENT != "local":
 async def lifespan(app: FastAPI):
     # Startup
     logger.info("Digital Surveyor starting up (env=%s)", settings.ENVIRONMENT)
+
+    # Load persisted settings (API keys) from database BEFORE checking them
+    from app.api.routes.settings import load_persisted_settings
+
+    load_persisted_settings()
+
+    # Restore quota counters from database and start background flush thread
+    from app.core.api_quotas import init_quota_persistence, quota_manager
+
+    init_quota_persistence()
+
     if not settings.OS_API_KEY:
         logger.warning(
             "OS_API_KEY not configured — road geometry will use free Overpass API "
@@ -38,7 +49,8 @@ async def lifespan(app: FastAPI):
             "MAPILLARY_TOKEN not configured — street-level imagery will be unavailable"
         )
     yield
-    # Shutdown (nothing to clean up)
+    # Shutdown — stop quota flush thread (final DB write)
+    quota_manager.stop_flush_thread()
 
 
 app = FastAPI(

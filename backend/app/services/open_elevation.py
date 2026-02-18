@@ -15,6 +15,9 @@ from typing import Any
 
 import httpx
 
+from app.core.api_quotas import quota_manager
+from app.services.results import empty_gradient_result
+
 logger = logging.getLogger(__name__)
 
 # Open-Meteo: free, fast, no key, 10000 req/day
@@ -37,6 +40,10 @@ async def _get_elevation_open_meteo(
     """
     if not points:
         return []
+
+    if not quota_manager.check("open_meteo"):
+        logger.warning("Open-Meteo API quota reached, skipping elevation fetch")
+        return [None] * len(points)
 
     lats = ",".join(str(round(p[0], 6)) for p in points)
     lons = ",".join(str(round(p[1], 6)) for p in points)
@@ -74,6 +81,10 @@ async def _get_elevation_open_elevation(
     """
     if not points:
         return []
+
+    if not quota_manager.check("open_elevation"):
+        logger.warning("Open Elevation API quota reached, skipping backup elevation fetch")
+        return [None] * len(points)
 
     locations = [{"latitude": p[0], "longitude": p[1]} for p in points]
 
@@ -136,7 +147,7 @@ async def get_gradient_profile_from_api(
         Dict matching the lidar gradient result format.
     """
     if len(path_coords_wgs84) < 2:
-        return _empty_result("Need at least 2 coordinates")
+        return empty_gradient_result("Need at least 2 coordinates", source="elevation_api")
 
     # Get elevations for all path points
     elevations = await get_elevations(path_coords_wgs84)
@@ -172,7 +183,7 @@ async def get_gradient_profile_from_api(
         })
 
     if not samples:
-        return _empty_result("No valid elevation samples from API")
+        return empty_gradient_result("No valid elevation samples from API", source="elevation_api")
 
     gradients = [s["gradient_pct"] for s in samples if s["gradient_pct"] > 0]
 
@@ -231,13 +242,3 @@ def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def _empty_result(reason: str) -> dict[str, Any]:
-    """Return empty gradient result with reason."""
-    return {
-        "samples": [],
-        "max_gradient_pct": 0.0,
-        "mean_gradient_pct": 0.0,
-        "steep_segments": [],
-        "source": "elevation_api",
-        "error": reason,
-    }

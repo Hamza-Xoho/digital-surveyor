@@ -14,6 +14,8 @@ from typing import Any
 
 from shapely.geometry import LineString, Point, mapping
 
+from app.services.results import empty_width_result
+
 
 def _line_bearing(line: LineString) -> float:
     """Compute overall bearing of a linestring in degrees (0-180, undirected)."""
@@ -180,30 +182,12 @@ def compute_road_widths(line_features_geojson: dict[str, Any]) -> dict[str, Any]
     features = line_features_geojson.get("features", [])
 
     if not features:
-        return {
-            "min_width_m": 0.0,
-            "max_width_m": 0.0,
-            "mean_width_m": 0.0,
-            "sample_count": 0,
-            "pinch_points": [],
-            "measurements": [],
-            "measurement_lines_geojson": {"type": "FeatureCollection", "features": []},
-            "error": "No line features available for width computation",
-        }
+        return empty_width_result("No line features available for width computation")
 
     pairs = find_opposing_edge_pairs(features)
 
     if not pairs:
-        return {
-            "min_width_m": 0.0,
-            "max_width_m": 0.0,
-            "mean_width_m": 0.0,
-            "sample_count": 0,
-            "pinch_points": [],
-            "measurements": [],
-            "measurement_lines_geojson": {"type": "FeatureCollection", "features": []},
-            "error": "Could not find opposing road edge pairs",
-        }
+        return empty_width_result("Could not find opposing road edge pairs")
 
     all_measurements: list[dict[str, Any]] = []
     for left, right in pairs:
@@ -211,16 +195,7 @@ def compute_road_widths(line_features_geojson: dict[str, Any]) -> dict[str, Any]
         all_measurements.extend(samples)
 
     if not all_measurements:
-        return {
-            "min_width_m": 0.0,
-            "max_width_m": 0.0,
-            "mean_width_m": 0.0,
-            "sample_count": 0,
-            "pinch_points": [],
-            "measurements": [],
-            "measurement_lines_geojson": {"type": "FeatureCollection", "features": []},
-            "error": "No width measurements from edge pairs",
-        }
+        return empty_width_result("No width measurements from edge pairs")
 
     width_values = [m["width_m"] for m in all_measurements]
     min_w = min(width_values)

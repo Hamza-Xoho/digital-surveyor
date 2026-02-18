@@ -15,8 +15,11 @@ ENV UV_COMPILE_BYTECODE=1
 ENV UV_LINK_MODE=copy
 
 # Geospatial system libraries for geopandas, rasterio, shapely
+# WeasyPrint system libraries for PDF generation
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gdal-bin libgdal-dev libgeos-dev libproj-dev \
+    libpango-1.0-0 libpangocairo-1.0-0 libcairo2 libgdk-pixbuf-2.0-0 \
+    libffi-dev shared-mime-info \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app/

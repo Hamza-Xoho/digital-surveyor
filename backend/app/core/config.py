@@ -68,6 +68,13 @@ class Settings(BaseSettings):
             path=self.POSTGRES_DB,
         )
 
+    # Valhalla Routing Engine
+    VALHALLA_URL: str = "http://valhalla:8002"
+
+    # Default office/depot location (16 Curf Way, Burgess Hill)
+    DEFAULT_OFFICE_LAT: float = 50.9581
+    DEFAULT_OFFICE_LON: float = -0.1278
+
     # Geospatial API Keys
     OS_API_KEY: str = ""
     HERE_API_KEY: str = ""

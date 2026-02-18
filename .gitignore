@@ -53,3 +53,11 @@ lidar-data/*.tiff
 
 # Backend coverage artifacts
 backend/htmlcov/
+
+# Test artifacts & screenshots
+e2e-test-results.json
+/screenshots/
+*.png
+
+# Miscellaneous
+*.pdf

@@ -4,17 +4,24 @@ import { MapPin, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { isValidPostcode } from "@/lib/validation"
 
 export default function QuickAssessment() {
   const [postcode, setPostcode] = useState("")
+  const [validationError, setValidationError] = useState("")
   const navigate = useNavigate()
+
+  const trimmed = postcode.trim()
+  const isValid = trimmed.length > 0 && isValidPostcode(trimmed)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!postcode.trim()) return
+    if (!trimmed) { setValidationError("Enter a postcode"); return }
+    if (!isValidPostcode(trimmed)) { setValidationError("Invalid UK postcode format"); return }
+    setValidationError("")
     navigate({
       to: "/assessments",
-      search: { postcode: postcode.trim().toUpperCase() },
+      search: { postcode: trimmed.toUpperCase() },
     })
   }
 
@@ -34,15 +41,16 @@ export default function QuickAssessment() {
           <Input
             placeholder="e.g. BN1 1AB"
             value={postcode}
-            onChange={(e) => setPostcode(e.target.value.toUpperCase())}
+            onChange={(e) => { setPostcode(e.target.value.toUpperCase()); setValidationError("") }}
             className="flex-1"
             data-testid="quick-postcode-input"
           />
-          <Button type="submit" size="sm" disabled={!postcode.trim()}>
+          <Button type="submit" size="sm" disabled={!isValid}>
             Assess
             <ArrowRight className="ml-1 size-4" />
           </Button>
         </form>
+        {validationError && <p className="text-sm text-destructive mt-1">{validationError}</p>}
       </CardContent>
     </Card>
   )

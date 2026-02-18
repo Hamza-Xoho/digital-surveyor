@@ -8,34 +8,29 @@ Includes BNG <-> WGS84 coordinate transforms via pyproj.
 import re
 
 import httpx
-from pyproj import Transformer
 
+from app.core.api_quotas import quota_manager
 from app.errors import ExternalAPIError, InvalidPostcodeError, PostcodeNotFoundError
 from app.services.cache import get_cached, set_cached
+from app.services.geo import bng_to_latlng, latlng_to_bng
 
 # UK postcode regex
 UK_POSTCODE_RE = re.compile(
     r"^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$", re.IGNORECASE
 )
 
-# Coordinate transformers (thread-safe, reusable)
-_to_bng = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
-_to_wgs = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True)
-
 POSTCODES_IO_URL = "https://api.postcodes.io/postcodes"
 CACHE_TTL_DAYS = 30
 
 
-def latlng_to_bng(lat: float, lon: float) -> tuple[float, float]:
-    """Convert WGS84 lat/lon to British National Grid easting/northing."""
-    easting, northing = _to_bng.transform(lon, lat)
-    return easting, northing
-
-
-def bng_to_latlng(easting: float, northing: float) -> tuple[float, float]:
-    """Convert British National Grid to WGS84 lat/lon."""
-    lon, lat = _to_wgs.transform(easting, northing)
-    return lat, lon
+# Re-export for backward compatibility (other modules import from here)
+__all__ = [
+    "latlng_to_bng",
+    "bng_to_latlng",
+    "normalise_postcode",
+    "validate_postcode",
+    "geocode_postcode",
+]
 
 
 def normalise_postcode(postcode: str) -> str:
@@ -70,6 +65,9 @@ async def geocode_postcode(postcode: str) -> dict:
     cached = get_cached(cache_key)
     if cached:
         return cached
+
+    if not quota_manager.check("postcodes_io"):
+        raise ExternalAPIError("postcodes.io daily quota reached — try again tomorrow")
 
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:

@@ -6,14 +6,18 @@ Handles pagination (100 features/page max), caching (90-day TTL), and
 coordinate transforms for frontend display.
 """
 
+import logging
 from typing import Any
 
 import httpx
 
+from app.core.api_quotas import quota_manager
 from app.core.config import settings
 from app.schemas.geodata import BoundingBox
 from app.services.cache import get_cached, set_cached
 from app.services.geocoding import bng_to_latlng
+
+logger = logging.getLogger(__name__)
 
 OS_FEATURES_URL = "https://api.os.uk/features/v1/wfs"
 CACHE_TTL_DAYS = 90
@@ -50,6 +54,10 @@ async def _fetch_wfs_features(
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         for _page in range(MAX_PAGES):
+            if not quota_manager.check("os_features"):
+                logger.warning("OS Features API quota reached (page %d)", _page)
+                break
+
             params = {
                 "service": "WFS",
                 "version": "2.0.0",

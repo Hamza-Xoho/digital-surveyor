@@ -102,7 +102,7 @@ async def run_full_assessment(
     # Step 6: Route restrictions (parallel per vehicle)
     route_results = {}
     if settings.HERE_API_KEY:
-        origin = (lat + 0.009, lon)  # Approx 1km north
+        origin = (settings.DEFAULT_OFFICE_LAT, settings.DEFAULT_OFFICE_LON)
         restriction_tasks = []
         for v in vehicles:
             task = check_truck_restrictions(
@@ -231,19 +231,22 @@ async def _fetch_features_with_fallback(
         (area_features, line_features, data_source_info)
     """
     if settings.OS_API_KEY:
-        area_features, line_features = await asyncio.gather(
-            fetch_area_features(easting, northing),
-            fetch_line_features(easting, northing),
-        )
+        try:
+            area_features, line_features = await asyncio.gather(
+                fetch_area_features(easting, northing),
+                fetch_line_features(easting, northing),
+            )
 
-        has_areas = len(area_features.get("features", [])) > 0
-        has_lines = len(line_features.get("features", [])) > 0
+            has_areas = len(area_features.get("features", [])) > 0
+            has_lines = len(line_features.get("features", [])) > 0
 
-        if has_areas or has_lines:
-            source_info = {"source": "os_mastermap", "status": "ok"}
-            return area_features, line_features, source_info
+            if has_areas or has_lines:
+                source_info = {"source": "os_mastermap", "status": "ok"}
+                return area_features, line_features, source_info
 
-        logger.info("OS API returned empty results, falling back to Overpass")
+            logger.info("OS API returned empty results, falling back to Overpass")
+        except Exception as exc:
+            logger.warning("OS Features API error (%s), falling back to Overpass", exc)
 
     # Fallback to Overpass API (free, no key)
     logger.info("Using Overpass API for road/building data")

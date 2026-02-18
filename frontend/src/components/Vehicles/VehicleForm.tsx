@@ -22,16 +22,22 @@ const initialState: VehicleCreateInput = {
   mirror_width_m: 0.25,
 }
 
+function nameToSlug(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")
+}
+
 export default function VehicleForm({ onSubmit, isPending }: Props) {
   const [form, setForm] = useState(initialState)
   const [open, setOpen] = useState(false)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name.trim() || !form.vehicle_class.trim()) return
+    if (!form.name.trim()) return
+    const classId = form.vehicle_class.trim() || nameToSlug(form.name)
+    if (!classId) return
     onSubmit({
       ...form,
-      vehicle_class: form.vehicle_class.toLowerCase().replace(/\s+/g, "_"),
+      vehicle_class: classId.toLowerCase().replace(/\s+/g, "_"),
     })
     setForm(initialState)
     setOpen(false)
@@ -62,7 +68,7 @@ export default function VehicleForm({ onSubmit, isPending }: Props) {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <Label htmlFor="veh-name" className="text-xs">Vehicle Name</Label>
+              <Label htmlFor="veh-name" className="text-xs">Vehicle Name *</Label>
               <Input
                 id="veh-name"
                 placeholder="e.g. Custom Box Truck"
@@ -71,17 +77,11 @@ export default function VehicleForm({ onSubmit, isPending }: Props) {
                 className="mt-1 h-8 text-sm"
                 required
               />
-            </div>
-            <div className="col-span-2">
-              <Label htmlFor="veh-class" className="text-xs">Class ID</Label>
-              <Input
-                id="veh-class"
-                placeholder="e.g. custom_box_truck"
-                value={form.vehicle_class}
-                onChange={(e) => update("vehicle_class", e.target.value)}
-                className="mt-1 h-8 text-sm"
-                required
-              />
+              {form.name.trim() && !form.vehicle_class.trim() && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  ID: {nameToSlug(form.name)}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="veh-width" className="text-xs">Width (m)</Label>
@@ -168,7 +168,7 @@ export default function VehicleForm({ onSubmit, isPending }: Props) {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={isPending}>
+            <Button type="submit" size="sm" disabled={isPending || !form.name.trim()}>
               {isPending ? "Creating..." : "Create Vehicle"}
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>

@@ -78,7 +78,7 @@ export default function DataSourceStatus() {
               <span
                 className={`text-xs ${source.configured ? "text-green-600" : source.required ? "text-amber-500" : "text-muted-foreground"}`}
               >
-                {source.configured ? "Active" : source.required ? "Recommended" : "Optional"}
+                {source.configured ? "Configured" : source.required ? "Recommended" : "Optional"}
               </span>
             </div>
           ))}

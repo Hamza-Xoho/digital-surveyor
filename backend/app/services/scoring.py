@@ -7,6 +7,80 @@ from app.services.width_analysis import check_vehicle_width_fit
 logger = logging.getLogger(__name__)
 
 
+def score_route_leg(
+    vehicle: dict[str, Any],
+    constraints: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Score a route leg based on discovered constraints.
+
+    Aggregates constraint severities into an overall leg rating.
+    Overall rating = worst constraint severity.
+
+    Args:
+        vehicle: Vehicle profile dict.
+        constraints: List of constraint dicts from constraint_scanner.
+
+    Returns:
+        {
+            "vehicle_name": "...",
+            "vehicle_class": "...",
+            "overall_rating": "GREEN" / "AMBER" / "RED",
+            "constraint_count": 3,
+            "red_count": 1,
+            "amber_count": 2,
+            "green_count": 0,
+            "constraints": [...],
+            "recommendation": "...",
+        }
+    """
+    if not constraints:
+        return {
+            "vehicle_name": vehicle.get("name", ""),
+            "vehicle_class": vehicle.get("vehicle_class", ""),
+            "overall_rating": "GREEN",
+            "constraint_count": 0,
+            "red_count": 0,
+            "amber_count": 0,
+            "green_count": 0,
+            "constraints": [],
+            "recommendation": f"No constraints found — clear for {vehicle.get('name', 'vehicle')}",
+        }
+
+    red_count = sum(1 for c in constraints if c.get("severity") == "RED")
+    amber_count = sum(1 for c in constraints if c.get("severity") == "AMBER")
+    green_count = sum(1 for c in constraints if c.get("severity") == "GREEN")
+
+    if red_count > 0:
+        overall = "RED"
+        red_types = list({c["constraint_type"] for c in constraints if c["severity"] == "RED"})
+        recommendation = (
+            f"{vehicle.get('name', 'Vehicle')} BLOCKED — "
+            f"{red_count} critical constraint(s): {', '.join(red_types)}"
+        )
+    elif amber_count > 0:
+        overall = "AMBER"
+        amber_types = list({c["constraint_type"] for c in constraints if c["severity"] == "AMBER"})
+        recommendation = (
+            f"{vehicle.get('name', 'Vehicle')} access possible with caution — "
+            f"{amber_count} warning(s): {', '.join(amber_types)}"
+        )
+    else:
+        overall = "GREEN"
+        recommendation = f"No constraints found — clear for {vehicle.get('name', 'vehicle')}"
+
+    return {
+        "vehicle_name": vehicle.get("name", ""),
+        "vehicle_class": vehicle.get("vehicle_class", ""),
+        "overall_rating": overall,
+        "constraint_count": len(constraints),
+        "red_count": red_count,
+        "amber_count": amber_count,
+        "green_count": green_count,
+        "constraints": constraints,
+        "recommendation": recommendation,
+    }
+
+
 def score_vehicle_access(
     vehicle: dict,
     width_result: dict | None,

@@ -48,8 +48,8 @@ function VehicleProfileCard({
             <div>
               <p className="font-medium">{vehicle.name}</p>
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-xs">
-                  {vehicle.vehicle_class}
+                <Badge variant="outline" className="text-xs capitalize">
+                  {vehicle.vehicle_class.replace(/_/g, " ")}
                 </Badge>
                 {isCustom && (
                   <Badge variant="secondary" className="text-xs">Custom</Badge>

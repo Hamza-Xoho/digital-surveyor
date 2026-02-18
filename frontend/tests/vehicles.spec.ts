@@ -40,8 +40,7 @@ test.describe("Custom Vehicle Form", () => {
     await page.getByRole("button", { name: "Add Custom Vehicle" }).click()
 
     await expect(page.getByText("New Vehicle Profile")).toBeVisible()
-    await expect(page.getByLabel("Vehicle Name")).toBeVisible()
-    await expect(page.getByLabel("Class ID")).toBeVisible()
+    await expect(page.getByLabel(/Vehicle Name/)).toBeVisible()
     await expect(page.getByLabel("Width (m)", { exact: true })).toBeVisible()
     await expect(page.getByLabel("Length (m)", { exact: true })).toBeVisible()
     await expect(page.getByLabel("Height (m)", { exact: true })).toBeVisible()
@@ -67,14 +66,12 @@ test.describe("Custom Vehicle CRUD", () => {
 
     // Use a unique name to avoid collisions with leftover data from previous runs
     const uniqueName = `E2E Van ${Date.now()}`
-    const uniqueClass = `e2e_van_${Date.now()}`
 
     // Open form
     await page.getByRole("button", { name: "Add Custom Vehicle" }).click()
 
-    // Fill in the form
-    await page.getByLabel("Vehicle Name").fill(uniqueName)
-    await page.getByLabel("Class ID").fill(uniqueClass)
+    // Fill in the form (class ID auto-generated from name)
+    await page.getByLabel(/Vehicle Name/).fill(uniqueName)
     await page.getByLabel("Width (m)", { exact: true }).fill("2.0")
     await page.getByLabel("Length (m)", { exact: true }).fill("6.0")
     await page.getByLabel("Height (m)", { exact: true }).fill("2.8")
@@ -84,7 +81,7 @@ test.describe("Custom Vehicle CRUD", () => {
     await page.getByRole("button", { name: "Create Vehicle" }).click()
 
     // Custom vehicle should appear in the list with Custom badge
-    await expect(page.getByText(uniqueName)).toBeVisible({ timeout: 5000 })
+    await expect(page.getByText(uniqueName, { exact: true })).toBeVisible({ timeout: 5000 })
     await expect(page.getByText("Custom").first()).toBeVisible()
 
     // Now delete it — click the trash button (aria-label) which opens a confirmation dialog
@@ -95,7 +92,7 @@ test.describe("Custom Vehicle CRUD", () => {
     await page.getByRole("button", { name: "Delete" }).click()
 
     // Vehicle should be removed
-    await expect(page.getByText(uniqueName)).not.toBeVisible({ timeout: 5000 })
+    await expect(page.getByText(uniqueName, { exact: true })).not.toBeVisible({ timeout: 5000 })
   })
 })
 

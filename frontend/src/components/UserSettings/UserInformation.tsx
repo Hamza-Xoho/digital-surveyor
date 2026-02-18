@@ -57,7 +57,7 @@ const UserInformation = () => {
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
-      queryClient.invalidateQueries()
+      queryClient.invalidateQueries({ queryKey: ["currentUser"] })
     },
   })
 
@@ -109,7 +109,7 @@ const UserInformation = () => {
                       !field.value && "text-muted-foreground",
                     )}
                   >
-                    {field.value || "N/A"}
+                    {field.value || "Not set — click Edit to add your name"}
                   </p>
                 </FormItem>
               )

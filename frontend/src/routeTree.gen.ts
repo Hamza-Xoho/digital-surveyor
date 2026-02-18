@@ -15,9 +15,11 @@ import { Route as RecoverPasswordRouteImport } from './routes/recover-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LayoutRouteImport } from './routes/_layout'
 import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
-import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
-import { Route as LayoutAssessmentsRouteImport } from './routes/_layout/assessments'
 import { Route as LayoutVehiclesRouteImport } from './routes/_layout/vehicles'
+import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutRoutesRouteImport } from './routes/_layout/routes'
+import { Route as LayoutJobsRouteImport } from './routes/_layout/jobs'
+import { Route as LayoutAssessmentsRouteImport } from './routes/_layout/assessments'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 
 const SignupRoute = SignupRouteImport.update({
@@ -49,19 +51,29 @@ const LayoutIndexRoute = LayoutIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutVehiclesRoute = LayoutVehiclesRouteImport.update({
+  id: '/vehicles',
+  path: '/vehicles',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutRoutesRoute = LayoutRoutesRouteImport.update({
+  id: '/routes',
+  path: '/routes',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutJobsRoute = LayoutJobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
+  getParentRoute: () => LayoutRoute,
+} as any)
 const LayoutAssessmentsRoute = LayoutAssessmentsRouteImport.update({
   id: '/assessments',
   path: '/assessments',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutVehiclesRoute = LayoutVehiclesRouteImport.update({
-  id: '/vehicles',
-  path: '/vehicles',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutAdminRoute = LayoutAdminRouteImport.update({
@@ -78,6 +90,8 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/assessments': typeof LayoutAssessmentsRoute
+  '/jobs': typeof LayoutJobsRoute
+  '/routes': typeof LayoutRoutesRoute
   '/settings': typeof LayoutSettingsRoute
   '/vehicles': typeof LayoutVehiclesRoute
 }
@@ -88,6 +102,8 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/admin': typeof LayoutAdminRoute
   '/assessments': typeof LayoutAssessmentsRoute
+  '/jobs': typeof LayoutJobsRoute
+  '/routes': typeof LayoutRoutesRoute
   '/settings': typeof LayoutSettingsRoute
   '/vehicles': typeof LayoutVehiclesRoute
   '/': typeof LayoutIndexRoute
@@ -101,6 +117,8 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/_layout/admin': typeof LayoutAdminRoute
   '/_layout/assessments': typeof LayoutAssessmentsRoute
+  '/_layout/jobs': typeof LayoutJobsRoute
+  '/_layout/routes': typeof LayoutRoutesRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/vehicles': typeof LayoutVehiclesRoute
   '/_layout/': typeof LayoutIndexRoute
@@ -115,6 +133,8 @@ export interface FileRouteTypes {
     | '/signup'
     | '/admin'
     | '/assessments'
+    | '/jobs'
+    | '/routes'
     | '/settings'
     | '/vehicles'
   fileRoutesByTo: FileRoutesByTo
@@ -125,6 +145,8 @@ export interface FileRouteTypes {
     | '/signup'
     | '/admin'
     | '/assessments'
+    | '/jobs'
+    | '/routes'
     | '/settings'
     | '/vehicles'
     | '/'
@@ -137,6 +159,8 @@ export interface FileRouteTypes {
     | '/signup'
     | '/_layout/admin'
     | '/_layout/assessments'
+    | '/_layout/jobs'
+    | '/_layout/routes'
     | '/_layout/settings'
     | '/_layout/vehicles'
     | '/_layout/'
@@ -194,11 +218,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/vehicles': {
+      id: '/_layout/vehicles'
+      path: '/vehicles'
+      fullPath: '/vehicles'
+      preLoaderRoute: typeof LayoutVehiclesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
     '/_layout/settings': {
       id: '/_layout/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof LayoutSettingsRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/routes': {
+      id: '/_layout/routes'
+      path: '/routes'
+      fullPath: '/routes'
+      preLoaderRoute: typeof LayoutRoutesRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/jobs': {
+      id: '/_layout/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof LayoutJobsRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/assessments': {
@@ -215,19 +260,14 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAdminRouteImport
       parentRoute: typeof LayoutRoute
     }
-    '/_layout/vehicles': {
-      id: '/_layout/vehicles'
-      path: '/vehicles'
-      fullPath: '/vehicles'
-      preLoaderRoute: typeof LayoutVehiclesRouteImport
-      parentRoute: typeof LayoutRoute
-    }
   }
 }
 
 interface LayoutRouteChildren {
   LayoutAdminRoute: typeof LayoutAdminRoute
   LayoutAssessmentsRoute: typeof LayoutAssessmentsRoute
+  LayoutJobsRoute: typeof LayoutJobsRoute
+  LayoutRoutesRoute: typeof LayoutRoutesRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutVehiclesRoute: typeof LayoutVehiclesRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
@@ -236,6 +276,8 @@ interface LayoutRouteChildren {
 const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutAdminRoute: LayoutAdminRoute,
   LayoutAssessmentsRoute: LayoutAssessmentsRoute,
+  LayoutJobsRoute: LayoutJobsRoute,
+  LayoutRoutesRoute: LayoutRoutesRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutVehiclesRoute: LayoutVehiclesRoute,
   LayoutIndexRoute: LayoutIndexRoute,

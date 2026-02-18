@@ -12,17 +12,16 @@ import logging
 from typing import Any
 
 import httpx
-from pyproj import Transformer
 
+from app.core.api_quotas import quota_manager
 from app.services.cache import get_cached, set_cached
+from app.services.geo import TO_BNG
+from app.services.results import empty_width_result
 
 logger = logging.getLogger(__name__)
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 CACHE_TTL_DAYS = 30
-
-# WGS84 → BNG transformer (for converting OSM coords to match OS pipeline)
-_to_bng = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
 
 # Typical UK road widths by OSM highway classification (metres)
 # Sources: Manual for Streets (MfS), Design Manual for Roads and Bridges (DMRB)
@@ -87,7 +86,7 @@ def _osm_to_bng_geojson(elements: list[dict], nodes: dict[int, tuple[float, floa
         for nid in node_refs:
             if nid in nodes:
                 lon, lat = nodes[nid]
-                easting, northing = _to_bng.transform(lon, lat)
+                easting, northing = TO_BNG.transform(lon, lat)
                 coords_bng.append([easting, northing])
                 coords_wgs84.append([lon, lat])
 
@@ -157,7 +156,7 @@ def _osm_to_area_geojson(elements: list[dict], nodes: dict[int, tuple[float, flo
         for nid in node_refs:
             if nid in nodes:
                 lon, lat = nodes[nid]
-                easting, northing = _to_bng.transform(lon, lat)
+                easting, northing = TO_BNG.transform(lon, lat)
                 coords_bng.append([easting, northing])
 
         if len(coords_bng) < 4:
@@ -199,6 +198,10 @@ async def fetch_osm_road_features(
     cached = get_cached(cache_key)
     if cached:
         return cached
+
+    if not quota_manager.check("overpass"):
+        logger.warning("Overpass API quota reached, skipping road feature fetch")
+        return {"type": "FeatureCollection", "features": [], "error": "Overpass API quota reached"}
 
     query = _build_overpass_query(lat, lon, radius)
 
@@ -242,6 +245,10 @@ async def fetch_osm_building_features(
     cached = get_cached(cache_key)
     if cached:
         return cached
+
+    if not quota_manager.check("overpass"):
+        logger.warning("Overpass API quota reached, skipping building feature fetch")
+        return {"type": "FeatureCollection", "features": [], "error": "Overpass API quota reached"}
 
     query = f"""
     [out:json][timeout:25];
@@ -290,17 +297,7 @@ def compute_road_widths_from_osm(line_features: dict[str, Any]) -> dict[str, Any
     features = line_features.get("features", [])
 
     if not features:
-        return {
-            "min_width_m": 0.0,
-            "max_width_m": 0.0,
-            "mean_width_m": 0.0,
-            "sample_count": 0,
-            "pinch_points": [],
-            "measurements": [],
-            "measurement_lines_geojson": {"type": "FeatureCollection", "features": []},
-            "source": "osm",
-            "error": "No OSM road features available",
-        }
+        return empty_width_result("No OSM road features available", source="osm")
 
     # Filter to actual roads (not footways/cycleways for vehicle access)
     vehicle_roads = [
@@ -339,17 +336,7 @@ def compute_road_widths_from_osm(line_features: dict[str, Any]) -> dict[str, Any
             })
 
     if not widths:
-        return {
-            "min_width_m": 0.0,
-            "max_width_m": 0.0,
-            "mean_width_m": 0.0,
-            "sample_count": 0,
-            "pinch_points": [],
-            "measurements": [],
-            "measurement_lines_geojson": {"type": "FeatureCollection", "features": []},
-            "source": "osm",
-            "error": "No width data from OSM features",
-        }
+        return empty_width_result("No width data from OSM features", source="osm")
 
     min_w = min(widths)
     max_w = max(widths)

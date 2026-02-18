@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { ClipboardCheck, Truck, TrendingUp } from "lucide-react"
+import { ClipboardCheck, Truck, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react"
 
 import useAuth from "@/hooks/useAuth"
 import { useAssessmentHistory } from "@/hooks/useAssessment"
@@ -25,8 +25,16 @@ function Dashboard() {
   const vehicleCount = vehicles?.length ?? 0
 
   const greenCount = assessments?.filter((a) => a.overall_rating === "GREEN").length ?? 0
+  const amberCount = assessments?.filter((a) => a.overall_rating === "AMBER").length ?? 0
+  const redCount = assessments?.filter((a) => a.overall_rating === "RED").length ?? 0
   const passRate =
     assessmentCount > 0 ? Math.round((greenCount / assessmentCount) * 100) : 0
+
+  const passRateIcon = assessmentCount === 0 ? TrendingUp : passRate >= 50 ? CheckCircle2 : AlertTriangle
+  const passRateColor = assessmentCount === 0 ? "text-muted-foreground" : passRate >= 50 ? "text-green-600" : "text-amber-500"
+  const passRateDescription = assessmentCount > 0
+    ? `${greenCount} green · ${amberCount} amber · ${redCount} red`
+    : "No assessments yet"
 
   if (authLoading) {
     return (
@@ -41,39 +49,41 @@ function Dashboard() {
     )
   }
 
+  const firstName = currentUser?.full_name?.split(" ")[0]
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">
-          Welcome back{currentUser?.full_name ? `, ${currentUser.full_name}` : ""}
+          {firstName ? `Welcome back, ${firstName}` : "Dashboard"}
         </h1>
         <p className="text-muted-foreground">
-          Assess vehicle access for UK properties
+          Vehicle access assessment for UK properties
         </p>
       </div>
 
       {/* Stats row */}
       <div className="grid gap-4 md:grid-cols-3">
         <StatsCard
-          title="Total Assessments"
+          title="Assessments"
           value={assessmentCount}
           description={assessmentCount === 1 ? "assessment completed" : "assessments completed"}
           icon={ClipboardCheck}
           iconColor="text-blue-600"
         />
         <StatsCard
-          title="Vehicle Profiles"
+          title="Vehicles"
           value={vehicleCount}
-          description="configured vehicles"
+          description="configured profiles"
           icon={Truck}
           iconColor="text-violet-600"
         />
         <StatsCard
-          title="Pass Rate"
-          value={assessmentCount > 0 ? `${passRate}%` : "--"}
-          description={assessmentCount > 0 ? `${greenCount} green of ${assessmentCount}` : "No data yet"}
-          icon={TrendingUp}
-          iconColor="text-green-600"
+          title="Access Rate"
+          value={assessmentCount > 0 ? `${passRate}%` : "—"}
+          description={passRateDescription}
+          icon={passRateIcon}
+          iconColor={passRateColor}
         />
       </div>
 
@@ -84,7 +94,7 @@ function Dashboard() {
           <RecentAssessments />
         </div>
         <div className="space-y-6">
-          {currentUser?.is_superuser && <DataSourceStatus />}
+          <DataSourceStatus />
         </div>
       </div>
     </div>
