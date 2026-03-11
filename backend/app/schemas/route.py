@@ -1,5 +1,40 @@
 """Route planning request/response schemas."""
 
+# ---------------------------------------------------------------------------
+# BIG PICTURE
+# ---------------------------------------------------------------------------
+# This module defines the Pydantic schemas that shape the JSON interface for
+# the route-planning feature of Digital Surveyor.
+#
+# Digital Surveyor helps UK removal/haulage companies figure out whether a
+# large vehicle (e.g. an 18-tonne lorry) can safely travel between two or
+# more postcodes.  A "route" is an ordered sequence of UK postcodes —
+# typically depot -> customer A -> customer B -> depot — and each adjacent
+# pair of postcodes forms a "leg".
+#
+# Every leg is independently run through the full 7-stage assessment
+# pipeline (geocoding, routing, gradient analysis, width checks, weight
+# restrictions, property-access scoring, and final vehicle scoring).  The
+# pipeline produces a traffic-light rating for each leg:
+#
+#   GREEN  — vehicle can access safely, no issues detected.
+#   AMBER  — access is possible but caution is needed (e.g. tight road).
+#   RED    — vehicle cannot safely access (e.g. weight limit exceeded).
+#
+# The overall route rating uses *worst-case aggregation*: if ANY single leg
+# is rated RED, the entire route is rated RED.  This conservative approach
+# ensures that the operator is always alerted to the most severe problem
+# along the route.
+#
+# Schemas defined here:
+#
+#   RoutePlanRequest   — Inbound: postcodes + optional vehicle filter.
+#   RouteLegResponse   — Outbound: one origin->destination leg with results.
+#   RoutePlanResponse  — Outbound: full route (all legs + aggregated stats).
+#   RouteListItem      — Outbound: lightweight summary for dashboard lists.
+#   RouteListResponse  — Outbound: paginated wrapper around RouteListItem[].
+# ---------------------------------------------------------------------------
+
 import uuid
 from datetime import datetime
 from typing import Any
@@ -7,55 +42,183 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
+# ---------------------------------------------------------------------------
+# Request schema — what the client sends to create a new route assessment
+# ---------------------------------------------------------------------------
 class RoutePlanRequest(BaseModel):
+    """Input payload for the POST /routes endpoint.
+
+    The client supplies a pickup postcode, a destination postcode, and
+    optionally a list of vehicle classes to assess.  The backend will
+    geocode both postcodes, compute the driving route, and run the full
+    assessment pipeline for each requested vehicle class.
+    """
+
+    # UK postcode regex — matches formats like "SW1A 1AA", "M1 1AE",
+    # "B33 8TH".  The pattern enforces the official Royal Mail structure:
+    #   1-2 letters, 1 digit, optional letter/digit, optional space,
+    #   1 digit, 2 letters.
+    # Using `...` (Ellipsis) as the default makes the field required.
     pickup_postcode: str = Field(
         ..., pattern=r"^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$"
     )
+    # Same regex validation for the destination.  Both postcodes are
+    # validated on the schema level before any geocoding or routing occurs,
+    # which gives the user an instant 422 error if the format is wrong.
     destination_postcode: str = Field(
         ..., pattern=r"^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$"
     )
+    # Optional filter for which vehicle classes to assess (e.g. ["7.5t",
+    # "18t"]).  When omitted/None the backend assesses ALL configured
+    # vehicle classes.  Vehicle classes define dimensions, weight, and
+    # turning-circle parameters used by the constraint scanners.
     vehicle_classes: list[str] | None = None
 
 
+# ---------------------------------------------------------------------------
+# Response schema — a single leg within a multi-leg route
+# ---------------------------------------------------------------------------
 class RouteLegResponse(BaseModel):
+    """One origin->destination segment of a planned route.
+
+    A route with N waypoints has N-1 legs.  For example, a route
+    depot -> customer A -> depot has two legs:
+      Leg 0: depot -> customer A
+      Leg 1: customer A -> depot
+
+    Each leg carries the results of the full 7-stage assessment pipeline
+    that was run specifically for this origin->destination pair.
+    """
+
+    # Primary key — matches the database row for this leg.
     id: uuid.UUID
+    # Zero-based position of this leg within the parent route.  Useful for
+    # the frontend to render legs in the correct order on the map.
     leg_index: int
+
+    # --- Origin coordinates and metadata ---
+    # WGS-84 latitude/longitude of the leg's starting point, obtained by
+    # geocoding the origin postcode.
     origin_lat: float
     origin_lon: float
+    # The postcode string for the origin (e.g. "SW1A 1AA").  Optional
+    # because intermediate waypoints generated by the router may not have
+    # a postcode associated with them.
     origin_postcode: str | None = None
+    # Human-readable label for the origin (e.g. "Depot", "Customer A").
+    # Optional; set by the frontend or inferred from the postcode.
     origin_label: str | None = None
+
+    # --- Destination coordinates and metadata ---
+    # Same structure as the origin fields, but for the leg's end point.
     dest_lat: float
     dest_lon: float
     dest_postcode: str | None = None
     dest_label: str | None = None
+
+    # --- Driving metrics (populated by the routing engine) ---
+    # Total driving distance for this leg in metres.  None if routing
+    # failed or hasn't been computed yet.
     distance_m: float | None = None
+    # Total estimated driving time for this leg in seconds.
     duration_s: float | None = None
+
+    # --- Assessment results ---
+    # Traffic-light rating for this specific leg: "GREEN", "AMBER", or
+    # "RED".  Determined by worst-case aggregation of all constraint hits
+    # detected during the 7-stage pipeline (gradient, width, weight, etc.).
     overall_rating: str | None = None
+    # Encoded polyline decoded into a list of [lat, lon] coordinate pairs.
+    # Used by the frontend to draw the driving route on the Leaflet map.
     polyline: list[list[float]] = []  # [[lat, lon], ...]
+    # List of constraint violations or observations found during the
+    # assessment.  Each dict typically contains keys like "constraint_type",
+    # "severity" (GREEN/AMBER/RED), "message", and type-specific metadata
+    # (e.g. "gradient_pct", "clearance_m").  Empty list means no issues.
     constraints: list[dict[str, Any]] = []
 
 
+# ---------------------------------------------------------------------------
+# Response schema — the complete route (wraps multiple legs)
+# ---------------------------------------------------------------------------
 class RoutePlanResponse(BaseModel):
+    """Full response for a planned and assessed route.
+
+    Contains the ordered list of waypoints, all individual legs with their
+    assessment results, and aggregate statistics for the route as a whole.
+    This is the primary response shape returned by the POST /routes and
+    GET /routes/{id} endpoints.
+    """
+
+    # Primary key for the route — matches the database row.
     id: uuid.UUID
+    # Ordered list of waypoint dicts.  Each dict typically contains
+    # "postcode", "lat", "lon", and an optional "label".  The frontend
+    # uses this to render waypoint markers on the map.
     waypoints: list[dict[str, Any]]
+    # All legs that make up this route, in order.  The number of legs is
+    # always len(waypoints) - 1.
     legs: list[RouteLegResponse]
+
+    # --- Aggregate metrics (summed across all legs) ---
+    # Total driving distance for the entire route in metres.
     total_distance_m: float | None = None
+    # Total estimated driving time for the entire route in seconds.
     total_duration_s: float | None = None
+
+    # --- Aggregate rating (worst-case across all legs) ---
+    # If ANY leg is RED the overall route is RED; if any is AMBER it's
+    # AMBER; only GREEN when every leg is GREEN.  This conservative
+    # strategy ensures the operator sees the most severe issue first.
     overall_rating: str | None = None
+    # The vehicle class this assessment was run for (e.g. "18t", "7.5t").
+    # A single route request may trigger assessments for multiple vehicle
+    # classes, producing one RoutePlanResponse per class.
     vehicle_class: str
+    # Timestamp when the route was first created/assessed.
     created_at: datetime | None = None
 
 
+# ---------------------------------------------------------------------------
+# Dashboard list schemas — lightweight summaries for paginated listings
+# ---------------------------------------------------------------------------
 class RouteListItem(BaseModel):
+    """Compact summary of a route, used in paginated dashboard listings.
+
+    Intentionally lighter than RoutePlanResponse — omits individual legs,
+    polylines, and constraint details to keep the list endpoint fast and
+    the payload small.
+    """
+
+    # Primary key — can be used to fetch the full RoutePlanResponse.
     id: uuid.UUID
+    # Waypoint list (same shape as RoutePlanResponse.waypoints).  Included
+    # so the dashboard can show origin/destination labels without needing
+    # a second API call.
     waypoints: list[dict[str, Any]]
+    # Aggregate distance and duration for the whole route (same as the
+    # fields on RoutePlanResponse).
     total_distance_m: float | None = None
     total_duration_s: float | None = None
+    # Worst-case rating across all legs.  Displayed as a coloured badge
+    # (green/amber/red) in the dashboard table.
     overall_rating: str | None = None
+    # Free-text notes attached by the user (e.g. "Customer prefers AM
+    # delivery").  Optional.
     notes: str | None = None
+    # When the route was originally created.
     created_at: datetime | None = None
 
 
 class RouteListResponse(BaseModel):
+    """Paginated wrapper returned by the GET /routes list endpoint.
+
+    The frontend uses `count` to calculate total pages and render
+    pagination controls, while `data` contains the current page of routes.
+    """
+
+    # The current page of route summaries.
     data: list[RouteListItem]
+    # Total number of routes matching the query (across all pages), used
+    # by the frontend for pagination math (total_pages = ceil(count / page_size)).
     count: int

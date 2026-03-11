@@ -83,6 +83,8 @@ services:
       - "8000:8000"
     depends_on:
       - valhalla
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -111,6 +113,7 @@ services:
       SMTP_TLS: "false"
       EMAILS_FROM_EMAIL: "noreply@example.com"
       VALHALLA_URL: "http://valhalla:8002"
+      OLLAMA_BASE_URL: "http://host.docker.internal:11434"
 
   mailcatcher:
     image: sj26/mailcatcher

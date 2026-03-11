@@ -13,6 +13,14 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // SSE streaming endpoint — needs long timeout and no buffering
+      "/api/v1/trace/ai-insights/stream": {
+        target: "http://backend:8000",
+        changeOrigin: true,
+        timeout: 600000,
+        proxyTimeout: 600000,
+        headers: { "X-Accel-Buffering": "no" },
+      },
       "/api": {
         target: "http://backend:8000",
         changeOrigin: true,
